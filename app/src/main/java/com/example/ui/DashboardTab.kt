@@ -26,12 +26,14 @@ import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AddRoad
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +68,9 @@ import com.example.viewmodel.DriveWorkDashboardState
 fun DashboardTab(
     state: DriveWorkDashboardState,
     nowEpochMs: Long,
+    isSignedIn: Boolean,
+    isSigningIn: Boolean,
+    onSignInClick: () -> Unit,
     onStartShiftClick: () -> Unit,
     onCompleteShiftClick: (WorkShift) -> Unit,
     onLogTripClick: () -> Unit,
@@ -90,6 +95,9 @@ fun DashboardTab(
                 nowEpochMs = nowEpochMs,
                 currency = currency,
                 unitLabel = unit.shortLabel,
+                isSignedIn = isSignedIn,
+                isSigningIn = isSigningIn,
+                onSignInClick = onSignInClick,
                 onStartShiftClick = onStartShiftClick,
                 onCompleteShiftClick = onCompleteShiftClick,
                 onLogTripClick = onLogTripClick
@@ -365,6 +373,9 @@ private fun HeroShiftConsoleCard(
     nowEpochMs: Long,
     currency: String,
     unitLabel: String,
+    isSignedIn: Boolean,
+    isSigningIn: Boolean,
+    onSignInClick: () -> Unit,
     onStartShiftClick: () -> Unit,
     onCompleteShiftClick: (WorkShift) -> Unit,
     onLogTripClick: () -> Unit
@@ -423,27 +434,64 @@ private fun HeroShiftConsoleCard(
                             color = Color(0xFFF8FAFC)
                         )
                     }
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = Color(0xFF0A3327).copy(alpha = 0.9f),
-                        border = BorderStroke(1.dp, EmeraldSignal.copy(alpha = 0.5f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    if (isSignedIn) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color(0xFF0A3327).copy(alpha = 0.9f),
+                            border = BorderStroke(1.dp, EmeraldSignal.copy(alpha = 0.5f))
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CloudDone,
-                                contentDescription = null,
-                                tint = EmeraldSignal,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "SYNCED",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = EmeraldSignal
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CloudDone,
+                                    contentDescription = null,
+                                    tint = EmeraldSignal,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "SYNCED",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = EmeraldSignal
+                                )
+                            }
+                        }
+                    } else {
+                        Surface(
+                            onClick = onSignInClick,
+                            enabled = !isSigningIn,
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color(0xFF332208).copy(alpha = 0.92f),
+                            border = BorderStroke(1.dp, AmberPulse.copy(alpha = 0.65f)),
+                            modifier = Modifier.testTag("dashboard_sign_in_pill")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (isSigningIn) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(13.dp),
+                                        color = AmberPulse,
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CloudOff,
+                                        contentDescription = null,
+                                        tint = AmberPulse,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                Text(
+                                    text = if (isSigningIn) "SIGNING IN..." else "LOCAL • SIGN IN",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = AmberPulse
+                                )
+                            }
                         }
                     }
                 }

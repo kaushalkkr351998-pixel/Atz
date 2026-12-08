@@ -20,12 +20,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -53,10 +57,13 @@ import com.example.viewmodel.DriveWorkDashboardState
 fun FleetProfileTab(
     state: DriveWorkDashboardState,
     userEmail: String?,
+    isSignedIn: Boolean,
+    isSigningIn: Boolean,
     onEditProfileClick: () -> Unit,
     onAddVehicleClick: () -> Unit,
     onUpdateOdometerClick: (VehicleRecord) -> Unit,
     onDeleteVehicle: (String) -> Unit,
+    onSignInClick: () -> Unit,
     onSignOutClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -152,7 +159,7 @@ fun FleetProfileTab(
             }
         }
 
-        // Account & Sign Out Card
+        // Account & Cloud Sync Card
         item {
             Surface(
                 shape = MaterialTheme.shapes.large,
@@ -171,47 +178,87 @@ fun FleetProfileTab(
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
-                                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                                .background(
+                                    if (isSignedIn) ext.profitContainer else MaterialTheme.colorScheme.primaryContainer,
+                                    CircleShape
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Person,
+                                imageVector = if (isSignedIn) Icons.Rounded.CloudDone else Icons.Rounded.Person,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = if (isSignedIn) ext.profit else MaterialTheme.colorScheme.primary
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = state.profile.driverName,
+                                text = if (isSignedIn) state.profile.driverName else "Local Device Storage",
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = userEmail ?: "Google Cloud Sync Active",
+                                text = if (isSignedIn) {
+                                    userEmail ?: "Google Cloud Sync Active"
+                                } else {
+                                    stringResource(id = R.string.local_storage_subtitle)
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
-                    OutlinedButton(
-                        onClick = onSignOutClick,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = ext.expense
-                        ),
-                        border = BorderStroke(1.dp, ext.expense.copy(alpha = 0.6f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("sign_out_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Logout,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(id = R.string.sign_out), fontWeight = FontWeight.SemiBold)
+                    if (isSignedIn) {
+                        OutlinedButton(
+                            onClick = onSignOutClick,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = ext.expense
+                            ),
+                            border = BorderStroke(1.dp, ext.expense.copy(alpha = 0.6f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("sign_out_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Logout,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(id = R.string.sign_out), fontWeight = FontWeight.SemiBold)
+                        }
+                    } else {
+                        Button(
+                            onClick = onSignInClick,
+                            enabled = !isSigningIn,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .testTag("google_sign_in_button")
+                        ) {
+                            if (isSigningIn) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text("Signing in...", fontWeight = FontWeight.SemiBold)
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.VerifiedUser,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(id = R.string.sign_in_with_google),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
                 }
             }

@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -29,10 +31,12 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -70,15 +74,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.auth.attemptAutoSignIn
+import com.example.auth.onGoogleSignInClicked
 import com.example.auth.signOut
 import com.example.data.DriveWorkRepository
+import com.example.data.LocalDriveWorkStore
 import com.example.data.UiState
 import com.example.data.VehicleRecord
 import com.example.data.WorkShift
 import com.example.ui.AddExpenseDialog
 import com.example.ui.AddTripDialog
 import com.example.ui.AddVehicleDialog
-import com.example.ui.AuthScreen
 import com.example.ui.CompleteShiftDialog
 import com.example.ui.DashboardTab
 import com.example.ui.EditProfileDialog
@@ -93,6 +99,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -120,6 +127,9 @@ private enum class DriveWorkTab(
 
 @Composable
 private fun AppRoot() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
     DisposableEffect(Unit) {
@@ -130,17 +140,31 @@ private fun AppRoot() {
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
-    val user = currentUser
-    if (user == null) {
-        AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
-    } else {
-        key(user.uid) {
-            DriveWorkWorkspace(
-                currentUserId = user.uid,
-                userDisplayName = user.displayName ?: "Driver",
-                userEmail = user.email
+    // Silently reconnect previously authorized Google account in the background without blocking launch
+    LaunchedEffect(Unit) {
+        if (Firebase.auth.currentUser == null) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = { currentUser = Firebase.auth.currentUser },
+                onUnauthenticated = {},
+                scope = scope
             )
         }
+    }
+
+    val user = currentUser
+    val isSignedIn = user != null
+    val activeUserId = user?.uid ?: LocalDriveWorkStore.GUEST_USER_ID
+
+    key(activeUserId) {
+        DriveWorkWorkspace(
+            currentUserId = activeUserId,
+            userDisplayName = user?.displayName ?: "Driver",
+            userEmail = user?.email,
+            isSignedIn = isSignedIn,
+            onAuthStateUpdated = { currentUser = Firebase.auth.currentUser }
+        )
     }
 }
 
@@ -149,7 +173,9 @@ private fun AppRoot() {
 private fun DriveWorkWorkspace(
     currentUserId: String,
     userDisplayName: String,
-    userEmail: String?
+    userEmail: String?,
+    isSignedIn: Boolean,
+    onAuthStateUpdated: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -162,10 +188,14 @@ private fun DriveWorkWorkspace(
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
+                val dataSource = if (isSignedIn) {
+                    val databaseId = app.getString(R.string.firestore_database_id)
+                    DriveWorkRepository(FirebaseFirestore.getInstance(databaseId))
+                } else {
+                    LocalDriveWorkStore(app)
+                }
                 DriveWorkViewModel(
-                    repository = DriveWorkRepository(db),
+                    repository = dataSource,
                     currentUserId = currentUserId,
                     defaultDisplayName = userDisplayName
                 )
@@ -184,6 +214,7 @@ private fun DriveWorkWorkspace(
     }
 
     var currentTab by remember { mutableStateOf(DriveWorkTab.DASHBOARD) }
+    var isSigningIn by remember { mutableStateOf(false) }
     var showStartShiftDialog by remember { mutableStateOf(false) }
     var shiftToComplete by remember { mutableStateOf<WorkShift?>(null) }
     var showAddTripDialog by remember { mutableStateOf(false) }
@@ -191,6 +222,28 @@ private fun DriveWorkWorkspace(
     var showAddVehicleDialog by remember { mutableStateOf(false) }
     var vehicleToUpdate by remember { mutableStateOf<VehicleRecord?>(null) }
     var showEditProfileDialog by remember { mutableStateOf(false) }
+
+    val triggerGoogleSignIn: () -> Unit = {
+        if (!isSigningIn) {
+            isSigningIn = true
+            onGoogleSignInClicked(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = {
+                    isSigningIn = false
+                    onAuthStateUpdated()
+                },
+                onAuthError = { msg ->
+                    isSigningIn = false
+                    scope.launch { snackbarHostState.showSnackbar(msg) }
+                },
+                scope = scope,
+                onAuthCancelled = {
+                    isSigningIn = false
+                }
+            )
+        }
+    }
 
     // Return to Dashboard when pressing Back on secondary tabs
     BackHandler(enabled = currentTab != DriveWorkTab.DASHBOARD) {
@@ -255,6 +308,38 @@ private fun DriveWorkWorkspace(
                                     },
                                     style = MaterialTheme.typography.titleLarge
                                 )
+                            }
+                        },
+                        actions = {
+                            if (!isSignedIn) {
+                                FilledTonalButton(
+                                    onClick = triggerGoogleSignIn,
+                                    enabled = !isSigningIn,
+                                    shape = RoundedCornerShape(999.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .padding(end = 10.dp)
+                                        .heightIn(min = 40.dp)
+                                        .testTag("topbar_google_sign_in_button")
+                                ) {
+                                    if (isSigningIn) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Rounded.AccountCircle,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(id = R.string.sign_in),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
@@ -359,6 +444,9 @@ private fun DriveWorkWorkspace(
                                 DriveWorkTab.DASHBOARD -> DashboardTab(
                                     state = data,
                                     nowEpochMs = nowEpochMs,
+                                    isSignedIn = isSignedIn,
+                                    isSigningIn = isSigningIn,
+                                    onSignInClick = triggerGoogleSignIn,
                                     onStartShiftClick = { showStartShiftDialog = true },
                                     onCompleteShiftClick = { shiftToComplete = it },
                                     onLogTripClick = { showAddTripDialog = true },
@@ -385,14 +473,18 @@ private fun DriveWorkWorkspace(
                                 DriveWorkTab.FLEET -> FleetProfileTab(
                                     state = data,
                                     userEmail = userEmail,
+                                    isSignedIn = isSignedIn,
+                                    isSigningIn = isSigningIn,
                                     onEditProfileClick = { showEditProfileDialog = true },
                                     onAddVehicleClick = { showAddVehicleDialog = true },
                                     onUpdateOdometerClick = { vehicleToUpdate = it },
                                     onDeleteVehicle = { viewModel.deleteVehicle(it) },
+                                    onSignInClick = triggerGoogleSignIn,
                                     onSignOutClick = {
                                         signOut(
                                             credentialManager = credentialManager,
-                                            scope = scope
+                                            scope = scope,
+                                            onSignOutComplete = onAuthStateUpdated
                                         )
                                     },
                                     modifier = contentModifier

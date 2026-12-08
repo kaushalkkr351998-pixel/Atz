@@ -4,7 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.DistanceUnit
-import com.example.data.DriveWorkRepository
+import com.example.data.DriveWorkDataSource
 import com.example.data.DriverProfile
 import com.example.data.ExpenseCategory
 import com.example.data.ExpenseRecord
@@ -73,7 +73,7 @@ data class DriveWorkDashboardState(
 )
 
 class DriveWorkViewModel(
-    private val repository: DriveWorkRepository,
+    private val repository: DriveWorkDataSource,
     private val currentUserId: String,
     defaultDisplayName: String
 ) : ViewModel() {

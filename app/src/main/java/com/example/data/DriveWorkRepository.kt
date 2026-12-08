@@ -22,7 +22,7 @@ import kotlinx.coroutines.tasks.await
 class DriveWorkRepository(
     private val db: FirebaseFirestore,
     private val auth: FirebaseAuth = Firebase.auth
-) {
+) : DriveWorkDataSource {
     constructor(context: Context) : this(
         FirebaseFirestore.getInstance(
             context.applicationContext.getString(R.string.firestore_database_id)
@@ -44,7 +44,7 @@ class DriveWorkRepository(
 
     // --- REALTIME OBSERVATION STREAMS ---
 
-    fun observeProfile(userId: String): Flow<DriverProfile?> = flow {
+    override fun observeProfile(userId: String): Flow<DriverProfile?> = flow {
         require(userId.isNotBlank()) { "User ID must not be blank" }
         val path = "users/$userId"
         emitAll(
@@ -67,7 +67,7 @@ class DriveWorkRepository(
         )
     }
 
-    fun observeShifts(userId: String): Flow<List<WorkShift>> = flow {
+    override fun observeShifts(userId: String): Flow<List<WorkShift>> = flow {
         require(userId.isNotBlank()) { "User ID must not be blank" }
         val path = "users/$userId/shifts"
         emitAll(
@@ -87,7 +87,7 @@ class DriveWorkRepository(
         )
     }
 
-    fun observeTrips(userId: String): Flow<List<TripRecord>> = flow {
+    override fun observeTrips(userId: String): Flow<List<TripRecord>> = flow {
         require(userId.isNotBlank()) { "User ID must not be blank" }
         val path = "users/$userId/trips"
         emitAll(
@@ -107,7 +107,7 @@ class DriveWorkRepository(
         )
     }
 
-    fun observeExpenses(userId: String): Flow<List<ExpenseRecord>> = flow {
+    override fun observeExpenses(userId: String): Flow<List<ExpenseRecord>> = flow {
         require(userId.isNotBlank()) { "User ID must not be blank" }
         val path = "users/$userId/expenses"
         emitAll(
@@ -127,7 +127,7 @@ class DriveWorkRepository(
         )
     }
 
-    fun observeVehicles(userId: String): Flow<List<VehicleRecord>> = flow {
+    override fun observeVehicles(userId: String): Flow<List<VehicleRecord>> = flow {
         require(userId.isNotBlank()) { "User ID must not be blank" }
         val path = "users/$userId/vehicles"
         emitAll(
@@ -167,7 +167,7 @@ class DriveWorkRepository(
 
     // --- PROFILE MUTATIONS ---
 
-    suspend fun ensureProfile(userId: String, defaultName: String): Result<Unit> {
+    override suspend fun ensureProfile(userId: String, defaultName: String): Result<Unit> {
         val path = "users/$userId"
         return try {
             val uid = requireUserId(userId)
@@ -196,7 +196,7 @@ class DriveWorkRepository(
         }
     }
 
-    suspend fun updateProfile(
+    override suspend fun updateProfile(
         userId: String,
         driverName: String,
         weeklyGoalAmount: Double,
@@ -251,7 +251,7 @@ class DriveWorkRepository(
 
     // --- SHIFT MUTATIONS ---
 
-    suspend fun startShift(
+    override suspend fun startShift(
         userId: String,
         platform: WorkPlatform,
         vehicleName: String,
@@ -292,7 +292,7 @@ class DriveWorkRepository(
         }
     }
 
-    suspend fun completeShift(
+    override suspend fun completeShift(
         userId: String,
         shift: WorkShift,
         endOdometer: Double,
@@ -335,7 +335,7 @@ class DriveWorkRepository(
         }
     }
 
-    suspend fun deleteShift(userId: String, shiftId: String): Result<Unit> {
+    override suspend fun deleteShift(userId: String, shiftId: String): Result<Unit> {
         val docPath = "users/$userId/shifts/$shiftId"
         return try {
             val uid = requireUserId(userId)
@@ -352,7 +352,7 @@ class DriveWorkRepository(
 
     // --- TRIP MUTATIONS ---
 
-    suspend fun addTrip(
+    override suspend fun addTrip(
         userId: String,
         activeShift: WorkShift?,
         platform: WorkPlatform,
@@ -424,7 +424,7 @@ class DriveWorkRepository(
         }
     }
 
-    suspend fun deleteTrip(userId: String, tripId: String): Result<Unit> {
+    override suspend fun deleteTrip(userId: String, tripId: String): Result<Unit> {
         val docPath = "users/$userId/trips/$tripId"
         return try {
             val uid = requireUserId(userId)
@@ -441,7 +441,7 @@ class DriveWorkRepository(
 
     // --- EXPENSE MUTATIONS ---
 
-    suspend fun addExpense(
+    override suspend fun addExpense(
         userId: String,
         category: ExpenseCategory,
         title: String,
@@ -485,7 +485,7 @@ class DriveWorkRepository(
         }
     }
 
-    suspend fun deleteExpense(userId: String, expenseId: String): Result<Unit> {
+    override suspend fun deleteExpense(userId: String, expenseId: String): Result<Unit> {
         val docPath = "users/$userId/expenses/$expenseId"
         return try {
             val uid = requireUserId(userId)
@@ -502,7 +502,7 @@ class DriveWorkRepository(
 
     // --- VEHICLE MUTATIONS ---
 
-    suspend fun addVehicle(
+    override suspend fun addVehicle(
         userId: String,
         name: String,
         plateNumber: String,
@@ -544,7 +544,7 @@ class DriveWorkRepository(
         }
     }
 
-    suspend fun updateVehicleOdometer(
+    override suspend fun updateVehicleOdometer(
         userId: String,
         vehicleId: String,
         currentOdometer: Double,
@@ -575,7 +575,7 @@ class DriveWorkRepository(
         }
     }
 
-    suspend fun deleteVehicle(userId: String, vehicleId: String): Result<Unit> {
+    override suspend fun deleteVehicle(userId: String, vehicleId: String): Result<Unit> {
         val docPath = "users/$userId/vehicles/$vehicleId"
         return try {
             val uid = requireUserId(userId)

@@ -12,7 +12,9 @@
     <string name="log_trip">Log Trip</string>
     <string name="log_expense">Log Expense</string>
     <string name="add_vehicle">Add Vehicle</string>
+    <string name="sign_in">Sign In</string>
     <string name="sign_out">Sign Out</string>
+    <string name="local_storage_subtitle">Saved on this device. Sign in with Google to back up and sync across devices.</string>
     <string name="cd_app_emblem">DriveWork Manager emblem</string>
     <string name="cd_hero_banner">Night highway telemetry illustration</string>
     <string name="cd_delete_item">Delete record</string>
