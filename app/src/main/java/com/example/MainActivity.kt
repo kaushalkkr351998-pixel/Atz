@@ -44,6 +44,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -74,7 +75,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.auth.attemptAutoSignIn
 import com.example.auth.onGoogleSignInClicked
 import com.example.auth.signOut
 import com.example.data.DriveWorkRepository
@@ -127,9 +127,6 @@ private enum class DriveWorkTab(
 
 @Composable
 private fun AppRoot() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
     DisposableEffect(Unit) {
@@ -138,19 +135,6 @@ private fun AppRoot() {
         }
         Firebase.auth.addAuthStateListener(listener)
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
-    }
-
-    // Silently reconnect previously authorized Google account in the background without blocking launch
-    LaunchedEffect(Unit) {
-        if (Firebase.auth.currentUser == null) {
-            attemptAutoSignIn(
-                context = context,
-                credentialManager = credentialManager,
-                onAuthSuccess = { currentUser = Firebase.auth.currentUser },
-                onUnauthenticated = {},
-                scope = scope
-            )
-        }
     }
 
     val user = currentUser
@@ -215,6 +199,7 @@ private fun DriveWorkWorkspace(
 
     var currentTab by remember { mutableStateOf(DriveWorkTab.DASHBOARD) }
     var isSigningIn by remember { mutableStateOf(false) }
+    var signInErrorMessage by remember { mutableStateOf<String?>(null) }
     var showStartShiftDialog by remember { mutableStateOf(false) }
     var shiftToComplete by remember { mutableStateOf<WorkShift?>(null) }
     var showAddTripDialog by remember { mutableStateOf(false) }
@@ -225,17 +210,25 @@ private fun DriveWorkWorkspace(
 
     val triggerGoogleSignIn: () -> Unit = {
         if (!isSigningIn) {
+            signInErrorMessage = null
             isSigningIn = true
             onGoogleSignInClicked(
                 context = context,
                 credentialManager = credentialManager,
                 onAuthSuccess = {
                     isSigningIn = false
+                    signInErrorMessage = null
                     onAuthStateUpdated()
                 },
                 onAuthError = { msg ->
                     isSigningIn = false
-                    scope.launch { snackbarHostState.showSnackbar(msg) }
+                    signInErrorMessage = msg
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            message = msg,
+                            duration = SnackbarDuration.Long
+                        )
+                    }
                 },
                 scope = scope,
                 onAuthCancelled = {
@@ -475,6 +468,7 @@ private fun DriveWorkWorkspace(
                                     userEmail = userEmail,
                                     isSignedIn = isSignedIn,
                                     isSigningIn = isSigningIn,
+                                    signInErrorMessage = signInErrorMessage,
                                     onEditProfileClick = { showEditProfileDialog = true },
                                     onAddVehicleClick = { showAddVehicleDialog = true },
                                     onUpdateOdometerClick = { vehicleToUpdate = it },

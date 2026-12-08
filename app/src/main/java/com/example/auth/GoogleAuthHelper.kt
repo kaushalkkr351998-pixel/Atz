@@ -5,10 +5,15 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.Credential
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
+import androidx.credentials.exceptions.GetCredentialUnsupportedException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -59,6 +64,10 @@ fun attemptAutoSignIn(
         onUnauthenticated()
         return
     }
+    if (clientId.isBlank() || clientId.startsWith("000000000000")) {
+        onUnauthenticated()
+        return
+    }
     val googleIdOption = GetGoogleIdOption.Builder()
         .setFilterByAuthorizedAccounts(true)
         .setServerClientId(clientId)
@@ -96,36 +105,92 @@ fun onGoogleSignInClicked(
     val clientId = try {
         context.getString(R.string.default_web_client_id)
     } catch (_: Exception) {
-        onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
+        onAuthError("Google Sign-In configuration missing: default_web_client_id not found.")
+        return
+    }
+    if (clientId.isBlank() || clientId.startsWith("000000000000")) {
+        onAuthError("This APK was built without Firebase google-services.json. Add GOOGLE_SERVICES_JSON in GitHub Secrets or build from AI Studio.")
         return
     }
     val activity = context.findActivity()
     if (activity == null) {
-        onAuthError("Unable to start Google Sign-In from current context.")
+        onAuthError("Unable to start Google Sign-In from current screen.")
         return
     }
+
+    val activeCredentialManager = CredentialManager.create(activity)
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
-    val request = GetCredentialRequest.Builder()
+    val primaryRequest = GetCredentialRequest.Builder()
         .addCredentialOption(signInOption)
         .build()
 
     scope.launch {
         try {
-            val cred = credentialManager.getCredential(activity, request).credential
-            if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
+            val credential = fetchGoogleCredential(
+                activity = activity,
+                credentialManager = activeCredentialManager,
+                primaryRequest = primaryRequest,
+                clientId = clientId
+            )
+            if (credential is CustomCredential && credential.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 onAuthSuccess()
             } else {
-                onAuthError("Unexpected credential type returned.")
+                onAuthError("Unexpected Google credential response.")
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            val detail = e.errorMessage?.toString().orEmpty()
+            if (detail.contains("reauth", ignoreCase = true) ||
+                detail.contains("16") ||
+                detail.contains("developer", ignoreCase = true) ||
+                detail.contains("sha", ignoreCase = true)
+            ) {
+                onAuthError("Google Sign-In blocked by Play Services ($detail). Check SHA-1 & google-services.json.")
+            } else {
+                onAuthCancelled()
+            }
+        } catch (e: NoCredentialException) {
+            Log.w("Auth", "No Google credential available: ${e.message}", e)
+            onAuthError("No Google account found on this device. Please sign in to a Google account in Android Settings first.")
+        } catch (e: GetCredentialProviderConfigurationException) {
+            Log.e("Auth", "Credential provider misconfigured", e)
+            onAuthError("Google Play Services is outdated or unavailable on this device.")
+        } catch (e: GetCredentialUnsupportedException) {
+            Log.e("Auth", "Credential Manager unsupported", e)
+            onAuthError("Google Sign-In is not supported on this device.")
+        } catch (e: GetCredentialException) {
+            Log.e("Auth", "Credential Manager error (${e.type}): ${e.errorMessage}", e)
+            val msg = e.errorMessage?.toString()?.takeIf { it.isNotBlank() }
+                ?: e.localizedMessage
+                ?: "Google Sign-In failed (${e.type})."
+            onAuthError(msg)
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
             onAuthError(e.localizedMessage ?: "Sign in failed. Please try again.")
         }
+    }
+}
+
+private suspend fun fetchGoogleCredential(
+    activity: Activity,
+    credentialManager: CredentialManager,
+    primaryRequest: GetCredentialRequest,
+    clientId: String
+): Credential {
+    return try {
+        credentialManager.getCredential(activity, primaryRequest).credential
+    } catch (e: NoCredentialException) {
+        Log.w("Auth", "Primary SignInWithGoogle returned NoCredentialException; retrying with GetGoogleIdOption", e)
+        val fallbackOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(clientId)
+            .build()
+        val fallbackRequest = GetCredentialRequest.Builder()
+            .addCredentialOption(fallbackOption)
+            .build()
+        credentialManager.getCredential(activity, fallbackRequest).credential
     }
 }
 

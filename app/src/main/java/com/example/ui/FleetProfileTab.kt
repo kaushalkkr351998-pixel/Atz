@@ -59,6 +59,7 @@ fun FleetProfileTab(
     userEmail: String?,
     isSignedIn: Boolean,
     isSigningIn: Boolean,
+    signInErrorMessage: String? = null,
     onEditProfileClick: () -> Unit,
     onAddVehicleClick: () -> Unit,
     onUpdateOdometerClick: (VehicleRecord) -> Unit,
@@ -203,6 +204,21 @@ fun FleetProfileTab(
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (!isSignedIn && !signInErrorMessage.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = signInErrorMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.padding(12.dp)
                             )
                         }
                     }
