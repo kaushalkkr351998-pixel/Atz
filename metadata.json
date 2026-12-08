@@ -1,0 +1,6 @@
+{
+  "name": "DriveWork Manager",
+  "description": "Manage driving shifts, trip logs, earnings, fuel and maintenance expenses, and vehicle service reminders with cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">DriveWork Manager</string>
+    <string name="sign_in_title">DriveWork Manager</string>
+    <string name="sign_in_subtitle">Track every shift, trip, expense, and mile in real time with secure cloud sync.</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="nav_dashboard">Cockpit</string>
+    <string name="nav_logs">Trips</string>
+    <string name="nav_expenses">Expenses</string>
+    <string name="nav_garage">Fleet</string>
+    <string name="start_shift">Start Shift</string>
+    <string name="end_shift">End Shift</string>
+    <string name="log_trip">Log Trip</string>
+    <string name="log_expense">Log Expense</string>
+    <string name="add_vehicle">Add Vehicle</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="cd_app_emblem">DriveWork Manager emblem</string>
+    <string name="cd_hero_banner">Night highway telemetry illustration</string>
+    <string name="cd_delete_item">Delete record</string>
+    <string name="cd_edit_settings">Edit driver settings</string>
+</resources>

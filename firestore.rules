@@ -1,0 +1,320 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidPlatform(platform) {
+      return platform is string && platform.size() >= 1 && platform.size() <= 20 &&
+             platform in ['RIDESHARE', 'DELIVERY', 'FREIGHT', 'COURIER', 'PRIVATE'];
+    }
+
+    function isValidExpenseCategory(category) {
+      return category is string && category.size() >= 1 && category.size() <= 20 &&
+             category in ['FUEL', 'MAINTENANCE', 'TOLLS', 'PARKING', 'CAR_WASH', 'INSURANCE', 'SUPPLIES', 'OTHER'];
+    }
+
+    function isValidFuelType(fuelType) {
+      return fuelType is string && fuelType.size() >= 1 && fuelType.size() <= 16 &&
+             fuelType in ['GAS', 'HYBRID', 'EV', 'DIESEL'];
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+
+    function isValidDriverProfile(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'driverName', 'weeklyGoalAmount', 'mileageRate',
+               'distanceUnit', 'currencySymbol', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'driverName', 'weeklyGoalAmount', 'mileageRate',
+               'distanceUnit', 'currencySymbol', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.driverName is string && data.driverName.size() >= 1 && data.driverName.size() <= 80 &&
+             data.weeklyGoalAmount is number && data.weeklyGoalAmount >= 0 && data.weeklyGoalAmount <= 100000 &&
+             data.mileageRate is number && data.mileageRate >= 0 && data.mileageRate <= 10 &&
+             data.distanceUnit is string && data.distanceUnit.size() == 2 && data.distanceUnit in ['MI', 'KM'] &&
+             data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 5 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWorkShift(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'platform', 'vehicleName', 'status',
+               'startTimeEpochMs', 'endTimeEpochMs', 'startOdometer', 'endOdometer',
+               'distance', 'grossEarnings', 'tips', 'tripCount', 'notes',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'platform', 'vehicleName', 'status',
+               'startTimeEpochMs', 'endTimeEpochMs', 'startOdometer', 'endOdometer',
+               'distance', 'grossEarnings', 'tips', 'tripCount', 'notes',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             isValidPlatform(data.platform) &&
+             data.vehicleName is string && data.vehicleName.size() <= 60 &&
+             data.status is string && data.status.size() >= 1 && data.status.size() <= 16 &&
+             data.status in ['ACTIVE', 'COMPLETED'] &&
+             data.startTimeEpochMs is int && data.startTimeEpochMs > 0 &&
+             data.endTimeEpochMs is int && data.endTimeEpochMs >= 0 &&
+             (data.status == 'ACTIVE' || data.endTimeEpochMs >= data.startTimeEpochMs) &&
+             data.startOdometer is number && data.startOdometer >= 0 && data.startOdometer <= 2000000 &&
+             data.endOdometer is number && data.endOdometer >= 0 && data.endOdometer <= 2000000 &&
+             data.distance is number && data.distance >= 0 && data.distance <= 50000 &&
+             data.grossEarnings is number && data.grossEarnings >= 0 && data.grossEarnings <= 100000 &&
+             data.tips is number && data.tips >= 0 && data.tips <= 50000 &&
+             data.tripCount is int && data.tripCount >= 0 && data.tripCount <= 500 &&
+             data.notes is string && data.notes.size() <= 300 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTripRecord(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'shiftId', 'platform', 'pickupLabel', 'dropoffLabel',
+               'distance', 'durationMinutes', 'basePay', 'tipAmount',
+               'tripDateEpochMs', 'notes', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'shiftId', 'platform', 'pickupLabel', 'dropoffLabel',
+               'distance', 'durationMinutes', 'basePay', 'tipAmount',
+               'tripDateEpochMs', 'notes', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.shiftId is string && data.shiftId.size() <= 128 &&
+             (data.shiftId == '' || isValidId(data.shiftId)) &&
+             isValidPlatform(data.platform) &&
+             data.pickupLabel is string && data.pickupLabel.size() >= 1 && data.pickupLabel.size() <= 100 &&
+             data.dropoffLabel is string && data.dropoffLabel.size() >= 1 && data.dropoffLabel.size() <= 100 &&
+             data.distance is number && data.distance >= 0 && data.distance <= 5000 &&
+             data.durationMinutes is int && data.durationMinutes >= 0 && data.durationMinutes <= 1440 &&
+             data.basePay is number && data.basePay >= 0 && data.basePay <= 50000 &&
+             data.tipAmount is number && data.tipAmount >= 0 && data.tipAmount <= 10000 &&
+             data.tripDateEpochMs is int && data.tripDateEpochMs > 0 &&
+             data.notes is string && data.notes.size() <= 250 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidExpenseRecord(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'category', 'title', 'amount', 'odometer',
+               'fuelUnits', 'taxDeductible', 'expenseDateEpochMs', 'notes',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'category', 'title', 'amount', 'odometer',
+               'fuelUnits', 'taxDeductible', 'expenseDateEpochMs', 'notes',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             isValidExpenseCategory(data.category) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.amount is number && data.amount > 0 && data.amount <= 100000 &&
+             data.odometer is number && data.odometer >= 0 && data.odometer <= 2000000 &&
+             data.fuelUnits is number && data.fuelUnits >= 0 && data.fuelUnits <= 500 &&
+             data.taxDeductible is bool &&
+             data.expenseDateEpochMs is int && data.expenseDateEpochMs > 0 &&
+             data.notes is string && data.notes.size() <= 250 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVehicleRecord(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'name', 'plateNumber', 'currentOdometer',
+               'nextServiceOdometer', 'nextServiceLabel', 'fuelType',
+               'primaryVehicle', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'name', 'plateNumber', 'currentOdometer',
+               'nextServiceOdometer', 'nextServiceLabel', 'fuelType',
+               'primaryVehicle', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.plateNumber is string && data.plateNumber.size() <= 20 &&
+             data.currentOdometer is number && data.currentOdometer >= 0 && data.currentOdometer <= 2000000 &&
+             data.nextServiceOdometer is number && data.nextServiceOdometer >= 0 && data.nextServiceOdometer <= 2000000 &&
+             data.nextServiceLabel is string && data.nextServiceLabel.size() <= 80 &&
+             isValidFuelType(data.fuelType) &&
+             data.primaryVehicle is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- DRIVER PROFILE & USER-SCOPED SUBCOLLECTIONS ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidDriverProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidDriverProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action: update preferences and goals
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'driverName', 'weeklyGoalAmount', 'mileageRate',
+                           'distanceUnit', 'currencySymbol', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- WORK SHIFTS ---
+      match /shifts/{shiftId} {
+        allow get: if isOwner(userId) && isValidId(shiftId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(shiftId) &&
+                         isValidWorkShift(incoming(), userId);
+
+        // Terminal State Lock: COMPLETED shifts cannot be modified after completion
+        allow update: if isOwner(userId) &&
+                         isValidId(shiftId) &&
+                         isValidWorkShift(incoming(), userId) &&
+                         existing().status == 'ACTIVE' &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().startTimeEpochMs == existing().startTimeEpochMs &&
+                         (
+                           // Action: update active shift metrics / live trip totals
+                           (
+                             incoming().status == 'ACTIVE' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'platform', 'vehicleName', 'distance', 'grossEarnings',
+                               'tips', 'tripCount', 'notes', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action: complete shift (transitions ACTIVE -> COMPLETED)
+                           (
+                             incoming().status == 'COMPLETED' &&
+                             incoming().endTimeEpochMs >= existing().startTimeEpochMs &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'status', 'endTimeEpochMs', 'endOdometer', 'distance',
+                               'grossEarnings', 'tips', 'tripCount', 'notes', 'updatedAt'
+                             ])
+                           )
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(shiftId);
+      }
+
+      // --- TRIPS ---
+      match /trips/{tripId} {
+        allow get: if isOwner(userId) && isValidId(tripId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(tripId) &&
+                         isValidTripRecord(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(tripId) &&
+                         isValidTripRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: edit trip details
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'shiftId', 'platform', 'pickupLabel', 'dropoffLabel',
+                             'distance', 'durationMinutes', 'basePay', 'tipAmount',
+                             'tripDateEpochMs', 'notes', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(tripId);
+      }
+
+      // --- EXPENSES ---
+      match /expenses/{expenseId} {
+        allow get: if isOwner(userId) && isValidId(expenseId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(expenseId) &&
+                         isValidExpenseRecord(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(expenseId) &&
+                         isValidExpenseRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: edit expense details
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'category', 'title', 'amount', 'odometer', 'fuelUnits',
+                             'taxDeductible', 'expenseDateEpochMs', 'notes', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(expenseId);
+      }
+
+      // --- VEHICLES ---
+      match /vehicles/{vehicleId} {
+        allow get: if isOwner(userId) && isValidId(vehicleId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(vehicleId) &&
+                         isValidVehicleRecord(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(vehicleId) &&
+                         isValidVehicleRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: update vehicle odometer / service target / details
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'name', 'plateNumber', 'currentOdometer',
+                             'nextServiceOdometer', 'nextServiceLabel',
+                             'fuelType', 'primaryVehicle', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(vehicleId);
+      }
+    }
+  }
+}

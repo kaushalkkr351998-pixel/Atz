@@ -1,0 +1,372 @@
+{
+  "entities": {
+    "DriverProfile": {
+      "title": "DriverProfile",
+      "description": "Authenticated driver settings, weekly earnings goal, mileage deduction rate, and display preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning driver."
+        },
+        "driverName": {
+          "type": "string",
+          "description": "Display name of the driver (1-80 chars)."
+        },
+        "weeklyGoalAmount": {
+          "type": "number",
+          "description": "Target weekly gross earnings goal."
+        },
+        "mileageRate": {
+          "type": "number",
+          "description": "Standard tax deduction rate per unit of distance."
+        },
+        "distanceUnit": {
+          "type": "string",
+          "enum": ["MI", "KM"],
+          "description": "Preferred distance unit."
+        },
+        "currencySymbol": {
+          "type": "string",
+          "description": "Currency symbol used across earnings and expenses (1-5 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) of latest update."
+        }
+      },
+      "required": [
+        "userId",
+        "driverName",
+        "weeklyGoalAmount",
+        "mileageRate",
+        "distanceUnit",
+        "currencySymbol",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkShift": {
+      "title": "WorkShift",
+      "description": "A driving work shift tracking active or completed duration, odometer readings, earnings, tips, and trip count.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning driver."
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["RIDESHARE", "DELIVERY", "FREIGHT", "COURIER", "PRIVATE"],
+          "description": "Primary driving work category for the shift."
+        },
+        "vehicleName": {
+          "type": "string",
+          "description": "Name of vehicle used during this shift (0-60 chars)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "COMPLETED"],
+          "description": "Lifecycle status of the shift; COMPLETED is terminal."
+        },
+        "startTimeEpochMs": {
+          "type": "integer",
+          "description": "Shift start epoch time in milliseconds."
+        },
+        "endTimeEpochMs": {
+          "type": "integer",
+          "description": "Shift end epoch time in milliseconds (0 while ACTIVE)."
+        },
+        "startOdometer": {
+          "type": "number",
+          "description": "Starting odometer reading."
+        },
+        "endOdometer": {
+          "type": "number",
+          "description": "Ending odometer reading."
+        },
+        "distance": {
+          "type": "number",
+          "description": "Total distance driven during the shift."
+        },
+        "grossEarnings": {
+          "type": "number",
+          "description": "Base earnings accumulated during the shift."
+        },
+        "tips": {
+          "type": "number",
+          "description": "Tips earned during the shift."
+        },
+        "tripCount": {
+          "type": "integer",
+          "description": "Number of completed trips/jobs during the shift."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional shift summary notes (0-300 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when shift was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) of latest update."
+        }
+      },
+      "required": [
+        "userId",
+        "platform",
+        "vehicleName",
+        "status",
+        "startTimeEpochMs",
+        "endTimeEpochMs",
+        "startOdometer",
+        "endOdometer",
+        "distance",
+        "grossEarnings",
+        "tips",
+        "tripCount",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TripRecord": {
+      "title": "TripRecord",
+      "description": "An individual ride, delivery, or courier job log with fare, tips, distance, and duration.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning driver."
+        },
+        "shiftId": {
+          "type": "string",
+          "description": "Associated shift document ID or empty string if standalone."
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["RIDESHARE", "DELIVERY", "FREIGHT", "COURIER", "PRIVATE"],
+          "description": "Work category for the trip."
+        },
+        "pickupLabel": {
+          "type": "string",
+          "description": "Pickup zone or client label (1-100 chars)."
+        },
+        "dropoffLabel": {
+          "type": "string",
+          "description": "Dropoff destination label (1-100 chars)."
+        },
+        "distance": {
+          "type": "number",
+          "description": "Distance driven for this trip."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Trip duration in minutes."
+        },
+        "basePay": {
+          "type": "number",
+          "description": "Base fare or job payout."
+        },
+        "tipAmount": {
+          "type": "number",
+          "description": "Tip received for this trip."
+        },
+        "tripDateEpochMs": {
+          "type": "integer",
+          "description": "Trip timestamp in epoch milliseconds."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional trip notes (0-250 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when trip was logged."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) of latest update."
+        }
+      },
+      "required": [
+        "userId",
+        "shiftId",
+        "platform",
+        "pickupLabel",
+        "dropoffLabel",
+        "distance",
+        "durationMinutes",
+        "basePay",
+        "tipAmount",
+        "tripDateEpochMs",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExpenseRecord": {
+      "title": "ExpenseRecord",
+      "description": "A work-related driving expense such as fuel, maintenance, tolls, parking, or insurance.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning driver."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["FUEL", "MAINTENANCE", "TOLLS", "PARKING", "CAR_WASH", "INSURANCE", "SUPPLIES", "OTHER"],
+          "description": "Expense category."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short description or merchant name (1-100 chars)."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Total cost of the expense (> 0)."
+        },
+        "odometer": {
+          "type": "number",
+          "description": "Vehicle odometer reading at time of expense."
+        },
+        "fuelUnits": {
+          "type": "number",
+          "description": "Fuel volume purchased (gallons/liters/kWh) when applicable."
+        },
+        "taxDeductible": {
+          "type": "boolean",
+          "description": "Whether this expense is marked as tax deductible."
+        },
+        "expenseDateEpochMs": {
+          "type": "integer",
+          "description": "Expense date in epoch milliseconds."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional expense notes (0-250 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when expense was logged."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) of latest update."
+        }
+      },
+      "required": [
+        "userId",
+        "category",
+        "title",
+        "amount",
+        "odometer",
+        "fuelUnits",
+        "taxDeductible",
+        "expenseDateEpochMs",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VehicleRecord": {
+      "title": "VehicleRecord",
+      "description": "A driver's work vehicle with current odometer and upcoming maintenance reminder target.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning driver."
+        },
+        "name": {
+          "type": "string",
+          "description": "Vehicle make/model nickname (1-60 chars)."
+        },
+        "plateNumber": {
+          "type": "string",
+          "description": "License plate identifier (0-20 chars)."
+        },
+        "currentOdometer": {
+          "type": "number",
+          "description": "Latest recorded odometer value."
+        },
+        "nextServiceOdometer": {
+          "type": "number",
+          "description": "Odometer target for the next scheduled service."
+        },
+        "nextServiceLabel": {
+          "type": "string",
+          "description": "Label of next scheduled service (0-80 chars)."
+        },
+        "fuelType": {
+          "type": "string",
+          "enum": ["GAS", "HYBRID", "EV", "DIESEL"],
+          "description": "Vehicle powertrain/fuel category."
+        },
+        "primaryVehicle": {
+          "type": "boolean",
+          "description": "Whether this vehicle is the default for new shifts."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when vehicle was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) of latest update."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "plateNumber",
+        "currentOdometer",
+        "nextServiceOdometer",
+        "nextServiceLabel",
+        "fuelType",
+        "primaryVehicle",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/DriverProfile" },
+      "description": "Per-driver profile preferences, weekly earnings target, and tax mileage rate."
+    },
+    "/users/{userId}/shifts/{shiftId}": {
+      "schema": { "$ref": "#/entities/WorkShift" },
+      "description": "Driver's active and completed work shifts."
+    },
+    "/users/{userId}/trips/{tripId}": {
+      "schema": { "$ref": "#/entities/TripRecord" },
+      "description": "Driver's logged rides, deliveries, and courier trips."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ExpenseRecord" },
+      "description": "Driver's fuel, toll, maintenance, and operating expense records."
+    },
+    "/users/{userId}/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/VehicleRecord" },
+      "description": "Driver's work vehicles and odometer service schedules."
+    }
+  }
+}
